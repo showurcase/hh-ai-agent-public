@@ -40,7 +40,7 @@ from llm.types import LLMRequest
 from logging_setup import configure_logging
 from queue_page import QueuePageServer
 from tg_bot import AgentControl, TelegramService
-from vacancy_filter import vacancy_rejection_reason
+from vacancy_filter import title_rejection_reason, vacancy_rejection_reason
 from version import __version__
 from mascots import (
     enable_pesec_mode,
@@ -425,6 +425,35 @@ async def process_vacancy(
         or existing.llm_decision is not None
     ):
         return VacancyProcessResult("ignored")
+
+    # Reject obvious role mismatches before opening the vacancy page. This
+    # avoids a full page load, captcha risk and LLM cost for 1C, HR, sales and
+    # product/programmer titles that cannot become suitable.
+    title_rejection = title_rejection_reason(
+        summary.title, settings.profile.candidate.excluded_positions
+    )
+    if title_rejection:
+        if existing is None:
+            if not database.discover(
+                job_id=summary.id,
+                title=summary.title,
+                company="",
+                url=summary.url,
+                description_hash="",
+                search_query=summary.search_query,
+                discovered_at=now,
+            ):
+                return VacancyProcessResult("ignored")
+            logger.info("vacancy_discovered job_id=%s", summary.id)
+        database.transition(
+            summary.id,
+            VacancyStatus.DISCOVERED,
+            VacancyStatus.REJECTED_BY_FILTER,
+            llm_reason=f"Excluded by profile filter: position:{title_rejection}",
+        )
+        logger.info("vacancy_rejected job_id=%s source=filter", summary.id)
+        return VacancyProcessResult("rejected_by_filter", f"position:{title_rejection}")
+
     details = await hh_client.read_vacancy(
         summary,
         getattr(hh_client, "captcha_solver", None) or telegram.request_captcha,
