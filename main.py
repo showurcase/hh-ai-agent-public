@@ -524,7 +524,19 @@ async def process_vacancy(
             summary.url,
         )
         screenshot = getattr(hh_client, "last_failure_screenshot", None)
-        if screenshot is not None:
+        if details.state is PageState.CAPTCHA_DETECTED:
+            caption = (
+                f"CAPTCHA не решена: {summary.title}\n"
+                f"{summary.url}\n"
+                "Автоматический ответ не подошёл. Отклик не отправлен, "
+                "вакансию можно попробовать вручную на сайте."
+            )
+            if screenshot is not None:
+                await telegram.notify_screenshot(screenshot, caption)
+                hh_client.last_failure_screenshot = None
+            else:
+                await telegram.notify(caption)
+        elif screenshot is not None:
             await telegram.notify_screenshot(
                 screenshot, f"Экран при сбое чтения: {summary.title}\n{summary.url}"
             )
