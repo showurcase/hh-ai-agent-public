@@ -127,9 +127,10 @@ docker exec hh-ai-agent python -c "import sqlite3;d=sqlite3.connect('/app/agent.
 print(list(d.execute('select status, count(*) from vacancies group by status')))"
 ```
 
-Частые причины: капча (HH принимает ответ только с русской картинки: `CAPTCHA_SWITCH_TO_ENGLISH=false`;
-если всё же переключать — кнопка языка это тумблер, её подпись называет язык, на который переключит),
-дневной лимит откликов, протухшая сессия hh.ru (страница логина), `Вам недоступна эта вакансия`.
+Частые причины: капча (кнопка языка это тумблер, её подпись называет язык, на который переключит;
+с `CAPTCHA_SWITCH_TO_ENGLISH=true` бот начинает с английской и после отказа пробует русскую,
+с `false` — наоборот), дневной лимит откликов, протухшая сессия hh.ru (страница логина),
+`Вам недоступна эта вакансия`.
 
 Дневной лимит и окно работы — `MAX_APPLICATIONS_PER_DAY`, `AUTO_APPLY_START_HOUR` / `AUTO_APPLY_END_HOUR`
 (`AUTO_APPLY_TIMEZONE`, по факту `Europe/Moscow`).

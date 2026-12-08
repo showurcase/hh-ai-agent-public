@@ -974,26 +974,38 @@ class HHClient:
         except Exception:
             return ""
 
-    async def _switch_captcha_to_english(self, page: Any) -> bool:
-        """HH renders its Russian captcha badly, so always solve the English one.
+    @staticmethod
+    def _captcha_language_from_target(target: str) -> str:
+        """Return the language currently shown, given the switch-to label."""
+        if "русск" in target or "russian" in target:
+            return "en"
+        if "англ" in target or "english" in target:
+            return "ru"
+        return ""
 
-        The switch is a toggle: its label names the language it switches TO, so
-        clicking it again would turn an English captcha back into a Russian one.
-        """
+    async def _set_captcha_language(self, page: Any, desired: str) -> bool:
+        """Switch the HH captcha to `en` or `ru` when the toggle is available."""
         control = page.locator('button[data-qa="captcha-language"]').first
         try:
             if not await control.is_visible():
                 return False
             target = await self._captcha_language_target(page)
-            if "русск" in target or "russian" in target:
-                logger.info("captcha_already_english")
+            current = self._captcha_language_from_target(target)
+            if not current:
+                logger.info("captcha_language_unknown target=%r", target)
+                return False
+            if current == desired:
+                logger.info("captcha_language_already language=%s", desired)
                 return True
             await control.click()
             await self._delay()
             switched_to = await self._captcha_language_target(page)
-            logger.info("captcha_language_switched target=%r", switched_to)
-            if "русск" not in switched_to and "russian" not in switched_to:
-                logger.warning("captcha_language_switch_unconfirmed label=%r", switched_to)
+            logger.info(
+                "captcha_language_switched from=%s to=%s target=%r",
+                current,
+                desired,
+                switched_to,
+            )
             return True
         except Exception as exc:
             logger.warning(
@@ -1002,6 +1014,10 @@ class HHClient:
                 exc,
             )
             return False
+
+    async def _switch_captcha_to_english(self, page: Any) -> bool:
+        """Backward-compatible wrapper used by older callers/tests."""
+        return await self._set_captcha_language(page, "en")
 
     async def _refresh_captcha(self, page: Any) -> bool:
         """Ask HH for another captcha image when the current one is rejected."""
@@ -1112,7 +1128,13 @@ class HHClient:
         await self._log_captcha_dom(page)
         for attempt in range(self.settings.captcha_max_attempts):
             if self.settings.captcha_switch_to_english:
-                await self._switch_captcha_to_english(page)
+                # Start with English, then try Russian if the answer is rejected.
+                desired_language = "en" if attempt % 2 == 0 else "ru"
+            else:
+                # Keep the original language first, then fall back to English.
+                desired_language = None if attempt == 0 else "en"
+            if desired_language:
+                await self._set_captcha_language(page, desired_language)
             screenshot = Path(tempfile.gettempdir()) / f"hh-captcha-{uuid4().hex}.png"
             answer: str | None = None
             try:
