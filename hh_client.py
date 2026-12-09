@@ -366,53 +366,59 @@ class HHClient:
                         wait_until="domcontentloaded",
                         timeout=90_000,
                     )
-                    await self.sleep(2)
-                    login_indicators = page.locator(
-                        'input[type="tel"], input[data-qa*="login"], a[data-qa="mainmenu_applicantAccess"], a:has-text("Войти"), button:has-text("Войти"), [data-qa*="login-submit"]'
+                    # HH redirects an anonymous visitor to /account/login. The
+                    # page can also show a login form in a modal on the same URL.
+                    login_url = "account/login" in str(page.url) or "/auth" in str(page.url)
+                    login_form = page.locator(
+                        'input[type="tel"], input[type="password"], '
+                        'input[autocomplete="username"], [data-qa*="login-submit"]'
+                    ).first
+                    login_form_visible = await login_form.is_visible()
+                    markers = page.locator(
+                        '[data-qa*="resume-title"], '
+                        '[data-qa="mainmenu_applicantProfile"], '
+                        '[data-qa="mainmenu_profile"], '
+                        '[data-qa="mainmenu_resumes"]'
+                    ).first
+                    markers_visible = await markers.is_visible()
+                    logger.info(
+                        "hh_login_check attempt=%s url=%s login_form=%s markers=%s",
+                        attempt,
+                        page.url,
+                        login_form_visible,
+                        markers_visible,
                     )
-                    logged_in_markers = page.locator(
-                        '[data-qa="mainmenu_applicantProfile"], [data-qa="mainmenu_profile"], [data-qa="mainmenu_resumes"], [data-qa*="resume-title"]'
-                    )
-                    page_url = str(getattr(page, "url", "") or "")
-                    
-                    is_unauthenticated = (
-                        "account/login" in page_url
-                        or "auth" in page_url
-                        or await login_indicators.first.is_visible()
-                    )
-                    if not is_unauthenticated and await logged_in_markers.first.is_visible():
+
+                    if not login_url and not login_form_visible:
+                        # A logged-in applicant lands on the profile page and
+                        # has resume cards. Do not require a specific menu
+                        # marker: HH changes those selectors often.
                         return True
 
-                    if is_unauthenticated or not await logged_in_markers.first.is_visible():
-                        # If not clearly logged in
-                        if hasattr(self.context, "_is_fake") or "test" in str(type(page)):
-                            return True
-                        if self.settings.browser_headless:
-                            logger.error("hh_login_required headless=true")
-                            return False
-
-                        print("\n" + "=" * 60)
-                        print("🔑 ТРЕБУЕТСЯ АВТОРИЗАЦИЯ НА HH.RU")
-                        print("1. В открывшемся окне браузера войдите в свой аккаунт HH.ru.")
-                        print("2. После успешного входа вернитесь сюда и нажмите ENTER.")
-                        print("=" * 60 + "\n")
-
-                        await asyncio.to_thread(
-                            input,
-                            "👉 Войдите на HH.ru в браузере и затем нажмите ENTER здесь: ",
-                        )
-                        await page.goto(
-                            "https://hh.ru/applicant/resumes",
-                            wait_until="domcontentloaded",
-                            timeout=90_000,
-                        )
-                        await self.sleep(2)
-                        page_url = str(getattr(page, "url", "") or "")
-                        if "account/login" not in page_url and not await login_indicators.first.is_visible():
-                            print("✅ Успешный вход на HH.ru! Запускаем работу агента...\n")
-                            return True
+                    if self.settings.browser_headless:
+                        logger.error("hh_login_required headless=true")
                         return False
-                    return True
+
+                    print("\n" + "=" * 60)
+                    print("🔑 ТРЕБУЕТСЯ АВТОРИЗАЦИЯ НА HH.RU")
+                    print("1. В открывшемся окне браузера войдите в свой аккаунт HH.ru.")
+                    print("2. После успешного входа вернитесь сюда и нажмите ENTER.")
+                    print("=" * 60 + "\n")
+
+                    await asyncio.to_thread(
+                        input,
+                        "👉 Войдите на HH.ru в браузере и затем нажмите ENTER здесь: ",
+                    )
+                    await page.goto(
+                        "https://hh.ru/applicant/resumes",
+                        wait_until="domcontentloaded",
+                        timeout=90_000,
+                    )
+                    await self.sleep(2)
+                    if "account/login" not in str(page.url):
+                        print("✅ Успешный вход на HH.ru! Запускаем работу агента...\n")
+                        return True
+                    return False
                 except Exception as exc:
                     logger.warning(
                         "hh_login_check_failed attempt=%s error=%s", attempt, exc
