@@ -186,6 +186,13 @@ def _company_url(vacancy_url: str, href: str | None) -> str:
     return f"https://hh.ru{parsed.path.rstrip('/')}"
 
 
+def _is_external_redirect(url: str) -> bool:
+    """True when Playwright landed outside hh.ru after a vacancy request."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return False
+    return host != "hh.ru" and not host.endswith(".hh.ru")
+
 
 async def classify_page(page: Any) -> PageState:
     try:
@@ -849,6 +856,19 @@ class HHClient:
             if status in (404, 410):
                 logger.info("vacancy_gone job_id=%s status=%s", summary.id, status)
                 return VacancyDetails(summary, PageState.VACANCY_REMOVED)
+            current_url = str(getattr(page, "url", "") or "")
+            if status == 460 or _is_external_redirect(current_url):
+                logger.info(
+                    "vacancy_external_redirect job_id=%s status=%s url=%s",
+                    summary.id,
+                    status,
+                    current_url,
+                )
+                return VacancyDetails(
+                    summary,
+                    PageState.INACCESSIBLE,
+                    error="external_redirect",
+                )
             state = await classify_page(page)
             if state is PageState.CAPTCHA_DETECTED and captcha_solver is not None:
                 state = await self._solve_captcha(page, summary, captcha_solver)

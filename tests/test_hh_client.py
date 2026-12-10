@@ -2,6 +2,7 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -453,6 +454,40 @@ def test_visible_but_empty_description_reports_structure_change(tmp_path: Path) 
     result = asyncio.run(client.read_vacancy(summary))
 
     assert result.state is PageState.PAGE_STRUCTURE_CHANGED
+
+
+class ExternalRedirectPage(VacancyPage):
+    url = "https://trudvsem.ru/vacancy/card/1055567023665/"
+
+    async def goto(self, url: str, **kwargs) -> Any:
+        return type("Response", (), {"status": 460})()
+
+
+def test_read_vacancy_skips_external_redirect_as_inaccessible(tmp_path: Path) -> None:
+    settings = replace(
+        load_settings(profile_path=write_profile(tmp_path), environ=VALID_ENV),
+        database_path=tmp_path / "agent.db",
+        min_seconds_between_actions=0,
+    )
+    database = Database(settings.database_path)
+    database.init()
+    client = HHClient(
+        FakeContext(ExternalRedirectPage()),
+        settings,
+        database,
+        ApprovalGuard(settings, database),
+    )
+    summary = VacancySummary(
+        "job-1",
+        "Системный аналитик",
+        "https://hh.ru/vacancy/139998258",
+        "системный аналитик",
+    )
+
+    result = asyncio.run(client.read_vacancy(summary))
+
+    assert result.state is PageState.INACCESSIBLE
+    assert result.error == "external_redirect"
 
 
 def test_page_creation_failure_reports_network_error(tmp_path: Path) -> None:
