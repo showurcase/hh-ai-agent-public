@@ -1083,8 +1083,8 @@ class Database:
                 """,
                 (
                     VacancyStatus.APPLY_FAILED.value,
-                    *TERMINAL_APPLY_ERRORS,
                     APPLY_MAX_ATTEMPTS,
+                    *TERMINAL_APPLY_ERRORS,
                     limit,
                 ),
             ).fetchall()
