@@ -202,7 +202,7 @@ CRITICAL STRATEGY RULES:
                 fit_pts = list(result.fit_points or [])
                 fit_pts.insert(0, {
                     "category": "🔥 AI / LLM",
-                    "text": "Приоритетная вакансия: работа с AI/LLM/агентами! Рекомендуется написать письмо вручную."
+                    "text": "Приоритетная вакансия: работа с AI/LLM/агентами. Письмо стоит проверить вручную."
                 })
                 result = result.model_copy(update={"is_ai_priority": True, "fit_points": fit_pts})
             return result

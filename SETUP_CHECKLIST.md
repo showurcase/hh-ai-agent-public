@@ -1,124 +1,90 @@
-# Checklist безопасного запуска на macOS ARM64
+# Checklist безопасного запуска
 
-Выполняйте пункты сверху вниз. Не включайте реальные отклики, пока dry-run не
-проработал без ошибок.
+Порядок для Linux или macOS. Команды выполняются из каталога проекта. Не включайте реальные отклики, пока `dry_run` не проработал без ошибок.
 
-## Подготовка
+## 1. Подготовка
 
-- [ ] Откройте Terminal.
-- [ ] Перейдите в папку проекта через `cd`.
-- [ ] Установите Homebrew, если команда `brew --version` не работает.
-- [ ] Установите Python 3.13:
-
-```bash
-brew install python@3.13
-```
-
-- [ ] Создайте отдельное Python-окружение:
-
-```bash
-"$(brew --prefix python@3.13)/bin/python3.13" -m venv .venv
-source .venv/bin/activate
-```
-
-- [ ] Убедитесь, что используется локальный Python:
+- [ ] Python 3.11+:
 
 ```bash
 python3 --version
-python3 -m pip --version
 ```
 
-- [ ] Установите закреплённые зависимости:
+- [ ] Виртуальное окружение:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install --upgrade pip
 python3 -m pip install -r requirements.txt
+```
+
+- [ ] Для тестов дополнительно:
+
+```bash
 python3 -m pip install -r requirements-dev.txt
 ```
 
-## CloakBrowser и резервный Playwright
-
-- [ ] Скачайте free binary CloakBrowser:
+- [ ] CloakBrowser:
 
 ```bash
 python3 -m cloakbrowser install
 ```
 
-- [ ] Если macOS заблокировал Chromium, найдите `Chromium.app` в
-  `~/.cloakbrowser`, откройте через правый клик → **Open** и подтвердите запуск.
-  Не отключайте Gatekeeper глобально.
-- [ ] Запустите только нейтральный ручной smoke-test:
+- [ ] Проверка браузера без HH.ru:
 
 ```bash
 python3 -m scripts.browser_smoke --backend cloakbrowser --no-headless --profile-dir .browser-smoke-profile
 ```
 
-- [ ] Проверьте строки `status=200` и `title=Example Domain`.
-- [ ] Если нужен резервный Playwright, установите его Chromium:
+Ожидаемые строки: `status=200`, `title=Example Domain`.
+
+- [ ] Если macOS блокирует Chromium, откройте `Chromium.app` из `~/.cloakbrowser` через правый клик → **Open**. Не отключайте Gatekeeper глобально.
+- [ ] Для резервного Playwright:
 
 ```bash
 python3 -m playwright install chromium
 ```
 
-- [ ] Для Playwright меняйте `BROWSER_BACKEND` вручную. Автоматического fallback
-  нет.
+`BROWSER_BACKEND` переключается вручную, автоматического fallback нет.
 
-## Выбор LLM
+## 2. LLM: OpenCode Go
 
-- [ ] Выберите ровно один provider. Автоматического fallback между сервисами
-  нет.
-- [ ] Установите Ollama с официальной страницы для macOS.
-- [ ] Откройте приложение Ollama.
-- [ ] Загрузите модель из `.env.example`:
-
-```bash
-ollama pull llama3
-```
-
-- [ ] Проверьте локальный API:
-
-```bash
-curl http://localhost:11434/api/tags
-```
-
-- [ ] Для Ollama оставьте:
-
-```ini
-LLM_PROVIDER=ollama
-LLM_MODEL=llama3
-OLLAMA_URL=http://localhost:11434/api/generate
-```
-
-- [ ] Либо для Mistral создайте отдельный API key и задайте:
-
-```ini
-LLM_PROVIDER=mistral
-LLM_MODEL=mistral-small-latest
-MISTRAL_API_KEY=replace_me
-```
-
-- [ ] Либо для проверенного вами `/chat/completions` endpoint задайте:
+- [ ] Получите API-ключ в OpenCode Console → Personal API keys. Выберите workspace с активной подпиской Go.
+- [ ] Если в Console есть регион, для LongCat-моделей выберите **Global**.
+- [ ] В `.env`:
 
 ```ini
 LLM_PROVIDER=openai_compatible
-LLM_MODEL=your-model
-OPENAI_COMPATIBLE_BASE_URL=https://provider.example/v1
-OPENAI_COMPATIBLE_API_KEY=replace_me
+LLM_MODEL="deepseek-v4.1-flash"
+OPENAI_COMPATIBLE_BASE_URL="https://opencode.ai/inference/go/openai/v1"
+OPENAI_COMPATIBLE_API_KEY=ваш_ключ
 OPENAI_COMPATIBLE_JSON_MODE=true
+OPENAI_COMPATIBLE_REASONING_EFFORT=low
+LLM_TIMEOUT_SECONDS=120
+LLM_MAX_OUTPUT_TOKENS=4000
+LLM_MAX_REQUESTS_PER_DAY=2000
+CAPTCHA_MODEL="deepseek-v4.1-flash"
+CAPTCHA_SWITCH_TO_ENGLISH=true
 ```
 
-- [ ] Помните: Mistral и удалённый custom API получают минимальный профиль и
-  текст вакансии. Не выбирайте их, если это неприемлемо.
+- [ ] Ключ хранится только в `.env`; не вставляйте его в Git, issue или сообщения.
 
-## Telegram
+## 3. Telegram
 
 - [ ] Откройте официальный `@BotFather`.
 - [ ] Выполните `/newbot`.
-- [ ] Сохраните токен приватно; не вставляйте его в Git, issue или сообщения.
+- [ ] Сохраните токен приватно.
 - [ ] Получите свой числовой Telegram user ID.
 - [ ] Откройте созданного бота и нажмите **Start**.
+- [ ] В `.env`:
 
-## Локальная конфигурация
+```ini
+TG_BOT_TOKEN=токен_из_BotFather
+TG_USER_ID=ваш_telegram_id
+```
+
+## 4. Локальная конфигурация
 
 - [ ] Создайте файлы из шаблонов:
 
@@ -127,95 +93,132 @@ cp .env.example .env
 cp profile.example.yaml profile.yaml
 ```
 
-- [ ] Откройте `.env` в текстовом редакторе и заполните:
-
-  - `TG_BOT_TOKEN`;
-  - `TG_USER_ID`;
-  - `LLM_PROVIDER`;
-  - `LLM_MODEL`;
-  - URL/key только выбранного provider-а;
-  - `LLM_MAX_REQUESTS_PER_DAY`;
-  - при необходимости интервалы и лимиты.
-
 - [ ] Для первого запуска оставьте:
 
 ```ini
 APP_MODE=dry_run
 ENABLE_REAL_APPLY=false
+AUTO_APPLY_ENABLED=false
 BROWSER_BACKEND=cloakbrowser
 BROWSER_HEADLESS=false
 BROWSER_PROFILE_DIR=.browser-profile
 ```
 
-- [ ] Откройте `profile.yaml` и обязательно заполните:
+- [ ] Заполните `profile.yaml`:
 
   - `candidate.name`;
-  - хотя бы один элемент `candidate.desired_positions`;
+  - хотя бы один `candidate.desired_positions`;
   - `candidate.experience_summary`;
   - `hh.resume_name` точно как на HH.ru;
-  - хотя бы один элемент `hh.search_queries`.
+  - хотя бы один `hh.search_queries`;
+  - остальные поля — только правдивыми данными.
 
-- [ ] Заполните только правдивыми данными остальные поля:
-  `candidate.location`, `education`, `technologies`, `projects`, `github_url`,
-  `salary_expectation`, `work_format`, `excluded_positions`,
-  `additional_information`, а также `hh.areas`, `experience_filters` и
-  `cover_letter`.
-
-- [ ] Проверьте, что локальные файлы игнорируются Git:
+- [ ] Проверьте, что личные файлы не попадут в Git:
 
 ```bash
-git check-ignore .env profile.yaml .browser-profile state.json agent.db
+git check-ignore .env profile.yaml .browser-profile agent.db cookies.json legend/legend_full.json
 ```
 
-## Безопасная проверка
+## 5. Проверка без реальных откликов
 
-- [ ] Проверьте конфигурацию без сети:
+- [ ] Конфигурация:
 
 ```bash
 python3 main.py --check-config
 ```
 
-- [ ] Выполните один минимальный запрос к выбранному LLM. Он не запускает
-  браузер/Telegram, но учитывается в дневной SQLite-квоте:
+- [ ] Один запрос к LLM:
 
 ```bash
 python3 main.py --check-llm
 ```
 
-- [ ] Убедитесь, что строка содержит ожидаемые `provider`, `model` и
-  `success=true`, но не API key.
+В логе должны быть ожидаемые `provider`, `model`, `success=true`; ключ печататься не должен.
 
-- [ ] Запустите unit-тесты:
-
-```bash
-pytest -q
-```
-
-- [ ] Проверьте синтаксис:
+- [ ] Синтаксис и тесты:
 
 ```bash
 python3 -m compileall .
+pytest -q
 ```
 
-## Первый вход и dry-run
+## 6. Первый dry-run
 
-- [ ] Запустите приложение:
+- [ ] Запуск:
 
 ```bash
 python3 main.py
 ```
 
-- [ ] В открытом CloakBrowser вручную войдите в HH.ru.
-- [ ] Вернитесь в Terminal и нажмите Enter.
-- [ ] В Telegram выполните `/status`; режим должен быть `dry_run`.
-- [ ] Дождитесь хотя бы одного превью. У него не должно быть кнопки
-  `Откликнуться`.
-- [ ] Проверьте `/stats`, `/pause`, затем `/resume`.
-- [ ] Остановите приложение через Ctrl+C.
+- [ ] В открытом браузере войдите в HH.ru вручную, затем нажмите Enter в терминале.
+- [ ] В Telegram выполните `/status` — режим должен быть `dry_run`.
+- [ ] Дождитесь превью вакансии: кнопки «Откликнуться» быть не должно.
+- [ ] Проверьте `/stats`, `/pause`, `/resume`.
+- [ ] Остановите приложение через `Ctrl+C`.
 
-## Резервная копия
+## 7. Переход к реальным откликам
 
-- [ ] Создайте backup SQLite:
+### `approval`
+
+```ini
+APP_MODE=approval
+ENABLE_REAL_APPLY=true
+AUTO_APPLY_ENABLED=false
+```
+
+Каждая подходящая вакансия приходит в Telegram с кнопкой «Откликнуться». Подтверждение одноразовое, истекает через 30 минут и принимается только от вашего Telegram ID.
+
+### `auto`
+
+```ini
+APP_MODE=auto
+ENABLE_REAL_APPLY=true
+AUTO_APPLY_ENABLED=true
+```
+
+Бот сам откликается на подходящие вакансии, **включая AI/LLM**, если не включена ручная работа. По умолчанию `manual_review_disabled=True`, то есть AI/LLM откликаются автоматически.
+
+- [ ] Если AI/LLM должны приходить на ручной отклик, включите в Telegram-меню:
+
+```text
+🧑‍💻 Ручная работа: вкл
+```
+
+Тогда AI/LLM-вакансии уходят в `pending_approval`, а не в автоотклик. Формы с файлами и тестовыми заданиями всегда остаются ручными.
+
+- [ ] Проверьте дневной лимит и рабочее окно:
+
+```ini
+MAX_APPLICATIONS_PER_DAY=120
+AUTO_APPLY_START_HOUR=8
+AUTO_APPLY_END_HOUR=22
+AUTO_APPLY_TIMEZONE=Europe/Moscow
+```
+
+- [ ] После изменения `.env` пересоздайте Docker-контейнер, а не просто перезапускайте:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+## 8. Docker
+
+- [ ] Сборка и запуск:
+
+```bash
+docker compose build
+docker compose up -d
+docker logs -f hh-ai-agent
+```
+
+- [ ] Проверьте, что контейнер `Up`, в логах есть `search_cycle_started`, а в Telegram отвечает `/status`.
+- [ ] При изменении `.py`, который примонтирован в `docker-compose.yml`, достаточно `docker compose restart`.
+- [ ] При изменении `.env`, `docker-compose.yml` или добавлении нового `.py` в volumes нужен `docker compose up -d --force-recreate`.
+- [ ] Новый `.py` сначала добавьте в `volumes:`, иначе контейнер продолжит работать со старым кодом из образа.
+
+## 9. Бэкап и безопасность
+
+- [ ] Бэкап SQLite:
 
 ```bash
 mkdir -p backups
@@ -223,46 +226,23 @@ sqlite3 agent.db ".backup 'backups/agent-backup.db'"
 sqlite3 backups/agent-backup.db "PRAGMA integrity_check;"
 ```
 
-- [ ] Убедитесь, что результат — `ok`.
-- [ ] Не добавляйте backup в Git и храните его как персональные данные.
+Результат: `ok`.
 
-## Переход к индивидуальному подтверждению
+- [ ] Не коммитьте `.env`, `profile.yaml`, `legend/`, `agent.db*`, `cookies.json`, `.browser-profile*`, `*.log`.
+- [ ] Храните ключи только в `.env`.
+- [ ] Не запускайте бота от `root`.
+- [ ] Перед экспериментами с базой: `cp agent.db "agent.db.backup-$(date +%Y%m%d%H%M)"`.
 
-- [ ] Прочитайте ограничения в README.
-- [ ] Убедитесь, что dry-run не вызывал `application_failed` из-за селекторов.
-- [ ] Уменьшите `MAX_APPLICATIONS_PER_DAY`, если пяти откликов много.
-- [ ] Измените только:
+## 10. Если что-то пошло не так
 
-```ini
-APP_MODE=approval
-ENABLE_REAL_APPLY=true
-```
-
-- [ ] Снова проверьте конфигурацию:
-
-```bash
-python3 main.py --check-config
-```
-
-- [ ] Запустите `python3 main.py`.
-- [ ] Для каждой карточки отдельно прочитайте ссылку, компанию, reason,
-  confidence и письмо.
-- [ ] Нажимайте `Откликнуться` только осознанно; `Пропустить` безопасно завершает
-  обработку карточки.
-- [ ] Помните: подтверждение одноразовое, истекает через 30 минут и не может быть
-  принято от другого Telegram ID.
-
-## Если что-то пошло не так
-
-- [ ] Выполните `/pause`.
-- [ ] Посмотрите `agent.log`, не публикуя его целиком.
+- [ ] `/pause` в Telegram.
+- [ ] Смотрите `agent.log`, не публикуя его целиком.
 - [ ] Проверьте `/pending` и `/stats`.
-- [ ] Если статус остался `applying`, сначала вручную проверьте HH.ru. Не
-  запускайте повторный отклик автоматически.
+- [ ] Если статус `applying`, сначала вручную проверьте HH.ru; не запускайте повторный отклик автоматически.
 - [ ] Для нового входа остановите приложение и сохраните старый профиль:
 
 ```bash
 mv .browser-profile .browser-profile.backup
 ```
 
-- [ ] Запустите снова с `BROWSER_HEADLESS=false`.
+- [ ] Запустите снова с `BROWSER_HEADLESS=false` и войдите в HH.ru.

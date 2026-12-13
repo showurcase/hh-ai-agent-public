@@ -292,8 +292,8 @@ def load_settings(
         errors.append("APP_MODE must be dry_run, approval or auto")
     enable_real_apply = boolean("ENABLE_REAL_APPLY", "false")
 
-    # APP_MODE=auto is the hybrid mode: non-AI vacancies are applied to
-    # automatically, AI/LLM vacancies still go to Telegram for a manual reply.
+    # APP_MODE=auto is the hybrid mode: suitable vacancies, including AI/LLM,
+    # are applied to automatically unless manual review is enabled.
     auto_apply_enabled = boolean("AUTO_APPLY_ENABLED", "false") or app_mode == "auto"
     auto_apply_min_confidence = ratio("AUTO_APPLY_MIN_CONFIDENCE", "0.85")
     auto_apply_min_batch_size = positive_integer("AUTO_APPLY_MIN_BATCH_SIZE", "5")

@@ -241,7 +241,7 @@ class TelegramService:
     def _get_mode_label(self) -> str:
         mode = self._get_mode_name()
         if mode == "auto":
-            return "🤖 Автоотклик (без AI/LLM; AI/LLM — вручную)"
+            return "🤖 Автоотклик (AI/LLM — по настройке ручной работы)"
         elif mode == "approval":
             return "✋ Полуавтомат (Approval)"
         else:
@@ -368,7 +368,7 @@ class TelegramService:
                 "ENABLE_REAL_APPLY": "true",
                 "AUTO_APPLY_ENABLED": "true",
             })
-            return "🤖 Auto-Apply (Автоотклик, AI/LLM — в Telegram)", True
+            return "🤖 Auto-Apply (Автоотклик; AI/LLM — по настройке ручной работы)", True
         return f"Неизвестный режим: {mode}", False
 
     def _persist_env_settings(self, updates: dict[str, str]) -> None:

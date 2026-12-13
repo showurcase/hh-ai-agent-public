@@ -118,19 +118,21 @@ class ApprovalService:
         }:
             logger.warning("auto_application_blocked job_id=%s reason=not_pending", job_id)
             return ApprovalResult(False, "Vacancy is not pending")
-        # Never auto-apply to AI/LLM priority vacancies - hold for human custom letter
-        # The stored flag is computed from the real description; this fallback
-        # covers rows analysed before the flag existed. Only the title is used:
-        # fit_summary describes the candidate, who has AI experience himself.
+        # When manual review is enabled, never auto-apply to AI/LLM priority
+        # vacancies - hold for human custom letter. The stored flag is computed
+        # from the real description; this fallback covers rows analysed before
+        # the flag existed. Only the title is used: fit_summary describes the
+        # candidate, who has AI experience himself.
         if not self.database.manual_review_disabled() and (
             vacancy.is_ai_priority or is_ai_llm_vacancy(vacancy.title)
         ):
             logger.info("auto_application_held_for_ai_priority job_id=%s", job_id)
             return ApprovalResult(False, "Приоритетная вакансия (AI/LLM) оставлена для ручного отклика")
 
-        # In the hybrid auto mode every suitable non-AI vacancy is applied to;
-        # the LLM already rejected unsuitable ones. The confidence threshold is
-        # kept only for the legacy approval + AUTO_APPLY_ENABLED combination.
+        # In the hybrid auto mode every suitable vacancy is applied to,
+        # including AI/LLM unless manual review is enabled; the LLM already
+        # rejected unsuitable ones. The confidence threshold is kept only for
+        # the legacy approval + AUTO_APPLY_ENABLED combination.
         if self.settings.app_mode != "auto" and (
             vacancy.confidence is None
             or vacancy.confidence < self.settings.auto_apply.min_confidence

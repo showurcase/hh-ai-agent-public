@@ -661,13 +661,14 @@ def step_app_mode(current: dict[str, str]) -> dict[str, str]:
       · Одноразовое подтверждение, истекает через 30 минут
 
     {bold('auto')} (автоподача — полностью автоматический режим)
-      · {green('Автоматический отклик на все подходящие вакансии без AI/LLM')}
+      · {green('Автоматический отклик на подходящие вакансии, включая AI/LLM')}
       · Анкеты заполняются по легенде, капча решается автоматически
-      · Вакансии с AI/LLM и формы с файлами приходят на ручной отклик в Telegram
+      · AI/LLM уходят в Telegram только если включена ручная работа
+      · Формы с файлами и тестовыми заданиями всегда приходят на ручной отклик
     """))
 
     current_mode = current.get("APP_MODE", "dry_run")
-    is_auto = current.get("AUTO_APPLY_ENABLED", "false").lower() == "true"
+    is_auto = current_mode == "auto" or current.get("AUTO_APPLY_ENABLED", "false").lower() == "true"
     if is_auto:
         default = 3
     elif current_mode == "approval":
@@ -1045,9 +1046,12 @@ def show_current_config(env: dict[str, str], profile: dict) -> None:
 
     mode = env.get("APP_MODE", "—")
     real_apply = env.get("ENABLE_REAL_APPLY", "false")
-    auto_apply = env.get("AUTO_APPLY_ENABLED", "false").lower() == "true"
+    auto_apply = (
+        mode == "auto"
+        or env.get("AUTO_APPLY_ENABLED", "false").lower() == "true"
+    )
     if auto_apply:
-        mode_display = "auto (автоподача активна + ручной аппрув)"
+        mode_display = "auto (автоподача; AI/LLM — по настройке ручной работы)"
     elif mode == "approval" and real_apply == "true":
         mode_display = "approval (ручное подтверждение)"
     else:
@@ -1155,10 +1159,12 @@ def show_next_steps(mode: str, env: dict[str, str]) -> None:
     if mode == "dry_run":
         steps.append(f"В Telegram проверьте {cyan('/status')} — режим должен быть {bold('dry_run')}")
         steps.append(f"Дождитесь превью вакансий — {green('кнопки отклика не будет')} (это нормально)")
-    elif env.get("AUTO_APPLY_ENABLED", "false").lower() == "true":
+    elif mode == "auto" or env.get("AUTO_APPLY_ENABLED", "false").lower() == "true":
         conf = env.get("AUTO_APPLY_MIN_CONFIDENCE", "0.85")
-        steps.append(f"Включена {bold('автоподача')}: бот будет сам откликаться на вакансии с совпадением ≥ {conf}")
-        steps.append("Вакансии с меньшим совпадением будут приходить с кнопкой в Telegram")
+        steps.append(f"Включена {bold('автоподача')}: бот будет сам откликаться на подходящие вакансии")
+        steps.append("AI/LLM уходят в Telegram только если включена ручная работа")
+        steps.append("Формы с файлами и тестовыми заданиями всегда приходят в Telegram")
+        steps.append("Порог совпадения для approval-режима: ≥ " + str(conf))
     else:
         steps.append(f"В Telegram нажимайте {bold('«Откликнуться»')} только осознанно!")
 
